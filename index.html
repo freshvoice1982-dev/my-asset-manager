@@ -80,6 +80,16 @@ const num=id=>Number(document.getElementById(id).value)||0;
 const val=id=>document.getElementById(id).value;
 const today=()=>new Date().toISOString().slice(0,10);
 let db=JSON.parse(localStorage.getItem(KEY)||'null')||{assets:{bank:8820000,cash:0,insurance:910000,pension:2400000,otherAssets:0,debt:32960000},stocks:[],robos:[],properties:[],transactions:[],snapshots:[],goal:50000000};
+// Recovery migration: restore the user's two known properties only when the property list is empty.
+// Existing assets, stocks, transactions, snapshots and any already-registered properties are preserved.
+if(!Array.isArray(db.properties)) db.properties=[];
+if(db.properties.length===0){
+  db.properties=[
+    {name:'グランドコンシェルジュ白金高輪アジールコート203',value:0,debt:19500000,rent:107100,pay:92000,fee:20360,tax:74700,note:'評価額未入力。以前の登録情報から復旧。'},
+    {name:'ステージグランデ大森町204',value:0,debt:13460000,rent:75600,pay:72000,fee:14800,tax:54000,note:'評価額未入力。以前の登録情報から復旧。'}
+  ];
+  localStorage.setItem(KEY,JSON.stringify(db));
+}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 function assetTotals(){let stocks=db.stocks.reduce((s,x)=>s+x.qty*x.price,0),robo=db.robos.reduce((s,x)=>s+x.value,0),prop=db.properties.reduce((s,x)=>s+x.value,0);let a=db.assets;let total=a.bank+a.cash+a.insurance+a.pension+a.otherAssets+stocks+robo+prop;let propertyDebt=db.properties.reduce((s,x)=>s+(Number(x.debt)||0),0);let debt=Math.max(Number(a.debt)||0,propertyDebt);return {total,debt,net:total-debt,stocks,robo,prop}}
 function render(){
@@ -91,7 +101,7 @@ document.getElementById('allocation').innerHTML=parts.map(([n,v])=>`<div class="
 document.getElementById('stockTotal').textContent=yen(t.stocks);
 document.getElementById('stockList').innerHTML=db.stocks.map((x,i)=>`<div class="listitem"><div class="row"><b>${x.name}（${x.code}）</b><button class="danger" onclick="del('stocks',${i})">削除</button></div><div class="muted">${x.account}・${x.qty}株・取得 ${yen(x.cost)} / 現在 ${yen(x.price)}</div><div class="row"><b>${yen(x.qty*x.price)}</b><span class="${x.price>=x.cost?'positive':'negative'}">${yen((x.price-x.cost)*x.qty)}（含み損益）</span></div></div>`).join('')||'<p class="muted">銘柄はまだ登録されていません。</p>';
 document.getElementById('roboList').innerHTML=db.robos.map((x,i)=>`<div class="listitem"><div class="row"><b>${x.name}</b><button class="danger" onclick="del('robos',${i})">削除</button></div><div class="muted">元本 ${yen(x.principal)}・毎月積立 ${yen(x.monthly)}</div><div class="row"><b>${yen(x.value)}</b><span class="${x.value>=x.principal?'positive':'negative'}">${yen(x.value-x.principal)}（評価損益）</span></div></div>`).join('')||'<p class="muted">ロボ投資口座はまだ登録されていません。</p>';
-document.getElementById('propList').innerHTML=db.properties.map((x,i)=>`<div class="listitem"><div class="row"><b>${x.name}</b><button class="danger" onclick="del('properties',${i})">削除</button></div><div class="muted">評価額 ${yen(x.value)}・ローン ${yen(x.debt)}</div><div class="row"><span>家賃 ${yen(x.rent)} / 月</span><b>月間収支目安 ${yen(x.rent-x.pay-x.fee-x.tax/12)}</b></div></div>`).join('')||'<p class="muted">物件はまだ登録されていません。</p>';
+document.getElementById('propList').innerHTML=db.properties.map((x,i)=>`<div class="listitem"><div class="row"><b>${x.name}</b><button class="danger" onclick="del('properties',${i})">削除</button></div><div class="muted">評価額 ${Number(x.value)>0?yen(x.value):'未入力'}・ローン ${yen(x.debt)}</div><div class="row"><span>家賃 ${yen(x.rent)} / 月</span><b>月間収支目安 ${yen(x.rent-x.pay-x.fee-x.tax/12)}</b></div></div>`).join('')||'<p class="muted">物件はまだ登録されていません。</p>';
 let months=[...new Set(db.transactions.map(x=>x.date.slice(0,7)))].sort().reverse();let sel=document.getElementById('txMonth'),old=sel.value;sel.innerHTML='<option value="all">すべて</option>'+months.map(m=>`<option>${m}</option>`).join('');if(months.includes(old))sel.value=old;
 renderTransactions();drawTrend(); 
 }
